@@ -1,0 +1,57 @@
+{
+  "name": "@open-gitagent/voice",
+  "version": "1.0.0",
+  "description": "Voice mode + web UI for @open-gitagent/gitagent. OpenAI Realtime + Gemini Live adapters, Composio integration, file browser, scheduler UI.",
+  "author": "shreyaskapale",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/open-gitagent/voice"
+  },
+  "homepage": "https://github.com/open-gitagent/voice",
+  "keywords": [
+    "ai",
+    "agent",
+    "voice",
+    "openai-realtime",
+    "gemini-live",
+    "gitagent"
+  ],
+  "type": "module",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc && cp src/ui.html dist/ui.html",
+    "dev": "tsc --watch",
+    "start": "node dist/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "peerDependencies": {
+    "@open-gitagent/gitagent": "^2.0.0"
+  },
+  "dependencies": {
+    "ws": "^8.19.0",
+    "node-cron": "^3.0.3",
+    "baileys": "^7.0.0-rc.9"
+  },
+  "devDependencies": {
+    "@open-gitagent/gitagent": "^2.0.0",
+    "@types/node": "^22.0.0",
+    "@types/node-cron": "^3.0.11",
+    "@types/ws": "^8.18.1",
+    "typescript": "^5.7.0"
+  }
+}
