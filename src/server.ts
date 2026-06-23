@@ -1,4 +1,5 @@
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from "http";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { WebSocketServer, WebSocket as WS } from "ws";
 import { query } from "@open-gitagent/gitagent";
 import type { VoiceServerOptions, ClientMessage, ServerMessage, MultimodalAdapter } from "@open-gitagent/gitagent";
@@ -1869,7 +1870,6 @@ ${runningContext}`;
 
 	function generateAuthToken(): string {
 		// Hash username + password + salt so changing either invalidates existing cookies.
-		const { createHash } = require("crypto") as typeof import("crypto");
 		return createHash("sha256")
 			.update(`${serverUsername}:${serverPassword}:_gitagent_session`)
 			.digest("hex")
@@ -1884,7 +1884,6 @@ ${runningContext}`;
 	}
 
 	function timingSafeEqualStr(a: string, b: string): boolean {
-		const { timingSafeEqual } = require("crypto") as typeof import("crypto");
 		const ab = Buffer.from(a);
 		const bb = Buffer.from(b);
 		if (ab.length !== bb.length) return false;
