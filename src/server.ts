@@ -781,19 +781,25 @@ export async function startVoiceServer(opts: VoiceServerOptions): Promise<() => 
 
 	// ── SkillFlow execution ─────────────────────────────────────────────
 	// ── Approval gate state ────────────────────────────────────────────
-	let pendingApproval: { resolve: (approved: boolean) => void } | null = null;
+	// Only one gate may be awaiting an answer at a time: a bare "YES" arriving
+	// over Telegram carries no indication of which flow it belongs to, so a
+	// second gate queues behind the first rather than overwriting it. `id`
+	// identifies the occupant so a superseded timeout can't resolve someone
+	// else's gate.
+	let pendingApproval: { id: number; resolve: (approved: boolean) => void } | null = null;
+	let approvalSeq = 0;
+	let approvalQueue: Promise<void> = Promise.resolve();
 
 	function handleApprovalReply(text: string): boolean {
 		if (!pendingApproval) return false;
 		const lower = text.trim().toLowerCase();
+		// resolve() clears pendingApproval itself, so there's no double-resolve.
 		if (["yes", "approve", "continue", "ok", "go", "y", "proceed"].includes(lower)) {
 			pendingApproval.resolve(true);
-			pendingApproval = null;
 			return true;
 		}
 		if (["no", "deny", "stop", "cancel", "abort", "n", "reject"].includes(lower)) {
 			pendingApproval.resolve(false);
-			pendingApproval = null;
 			return true;
 		}
 		return false;
@@ -812,7 +818,25 @@ export async function startVoiceServer(opts: VoiceServerOptions): Promise<() => 
 		return "telegram";
 	}
 
+	/**
+	 * Ask a human to approve, one gate at a time. Concurrent flows are real now
+	 * that schedules can run them — a cron job and a browser @flow can both
+	 * reach a gate — so this serialises them: a second gate doesn't message
+	 * anyone until the first has been answered, timed out, or given up.
+	 */
 	async function sendApprovalRequest(channel: string, message: string): Promise<boolean> {
+		const priorGate = approvalQueue;
+		let releaseSlot!: () => void;
+		approvalQueue = new Promise<void>((r) => { releaseSlot = r; });
+		await priorGate;
+		try {
+			return await askForApproval(channel, message);
+		} finally {
+			releaseSlot();
+		}
+	}
+
+	async function askForApproval(channel: string, message: string): Promise<boolean> {
 		// Send message via the chosen channel
 		if (channel === "telegram" && telegramToken && lastTelegramChatId) {
 			await fetch(`https://api.telegram.org/bot${telegramToken}/sendMessage`, {
@@ -840,27 +864,34 @@ export async function startVoiceServer(opts: VoiceServerOptions): Promise<() => 
 			return false;
 		}
 
-		// Wait for reply (timeout after 5 minutes)
+		// Wait for reply (timeout after 5 minutes).
 		return new Promise<boolean>((resolve) => {
-			pendingApproval = { resolve };
+			const id = ++approvalSeq;
+
 			const timeout = setTimeout(() => {
-				if (pendingApproval?.resolve === resolve) {
-					pendingApproval = null;
-					// Timeout = deny. Distinguish it from an explicit NO, which
-					// otherwise produces the identical "denied" line in chat.
-					console.log(dim(`[flow] approval gate timed out after 5 minutes on ${channel}; denying`));
-					broadcastToBrowsers({
-						type: "transcript",
-						role: "assistant",
-						text: `⏱ No approval reply on ${channel} within 5 minutes — treating as "no" and stopping the flow.`,
-					});
-					resolve(false);
-				}
+				// Compare by id: the slot's `resolve` is the wrapper below, never
+				// this closure's `resolve`, so identity on the function itself is
+				// always false and the timeout would never fire.
+				if (pendingApproval?.id !== id) return;
+				pendingApproval = null;
+				// Timeout = deny. Distinguish it from an explicit NO, which
+				// otherwise produces the identical "denied" line in chat.
+				console.log(dim(`[flow] approval gate timed out after 5 minutes on ${channel}; denying`));
+				broadcastToBrowsers({
+					type: "transcript",
+					role: "assistant",
+					text: `⏱ No approval reply on ${channel} within 5 minutes — treating as "no" and stopping the flow.`,
+				});
+				resolve(false);
 			}, 5 * 60 * 1000);
-			const origResolve = resolve;
-			pendingApproval.resolve = (val: boolean) => {
-				clearTimeout(timeout);
-				origResolve(val);
+
+			pendingApproval = {
+				id,
+				resolve: (val: boolean) => {
+					clearTimeout(timeout);
+					pendingApproval = null;
+					resolve(val);
+				},
 			};
 		});
 	}
@@ -3180,8 +3211,11 @@ a{color:#58a6ff;}</style></head>
 
 					// Detect @flow-name triggers. Anchored to the start of the
 					// message so an address or mention mid-sentence — say
-					// "email bob@daily-report.com" — can't fire a flow.
-					const flowMatch = msg.text.match(/^@([a-z0-9]+(?:-[a-z0-9]+)*)\b\s*([\s\S]*)$/);
+					// "email bob@daily-report.com" — can't fire a flow. The name
+					// must also be followed by whitespace or end-of-message: a
+					// bare \b would let "@daily-report.com" fire the flow with
+					// input ".com".
+					const flowMatch = msg.text.match(/^@([a-z0-9]+(?:-[a-z0-9]+)*)(?=\s|$)\s*([\s\S]*)$/);
 					if (flowMatch) {
 						try {
 							const workflows = await discoverWorkflows(agentRoot);
