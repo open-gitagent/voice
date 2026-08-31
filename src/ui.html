@@ -1177,9 +1177,6 @@
     </div>
   </div>
   <div class="chat-view" id="chatView">
-    <div id="voiceWarning" style="display:none;padding:8px 14px;margin:8px 8px 0;background:rgba(210,153,34,0.12);border:1px solid rgba(210,153,34,0.3);border-radius:6px;color:#d29922;font-size:12px;">
-      Voice mode unavailable — no API key set. Use the <a href="#" onclick="switchView('settings');return false;" style="color:#58a6ff;text-decoration:underline;">Settings</a> tab to add your key. Text chat works normally.
-    </div>
     <div class="panel-cam">
       <div class="camera-container">
         <div class="camera-off" id="cameraOff">Camera off</div>
@@ -1242,6 +1239,9 @@
       </div>
     </div>
     <div class="panel-right">
+      <div id="voiceWarning" style="display:none;padding:8px 14px;margin:8px 8px 0;background:rgba(210,153,34,0.12);border:1px solid rgba(210,153,34,0.3);border-radius:6px;color:#d29922;font-size:12px;">
+        Voice mode unavailable — no API key set. Use the <a href="#" onclick="switchView('settings');return false;" style="color:#58a6ff;text-decoration:underline;">Settings</a> tab to add your key. Text chat works normally.
+      </div>
       <div class="conversation" id="conversation"></div>
       <div class="file-preview-bar" id="filePreviewBar"></div>
       <div class="input-bar">
