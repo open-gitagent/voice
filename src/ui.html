@@ -2128,8 +2128,9 @@ function handleServerMessage(m){switch(m.type){
       document.getElementById('voiceWarning').style.display='block';
       var _mic=document.getElementById('micBtn');if(_mic)_mic.style.display='none';
       var _cam=document.getElementById('cameraBtn');if(_cam)_cam.style.display='none';
+      var _flip=document.getElementById('flipCamBtn');if(_flip)_flip.style.display='none';
       var _scr=document.getElementById('screenBtn');if(_scr)_scr.style.display='none';
-      var _spk=document.querySelector('.speaker-toggle');if(_spk)_spk.style.display='none';
+      var _spk=document.getElementById('muteBtn');if(_spk)_spk.style.display='none';
       break;
     }
     if(m.role==='user'&&!m.partial){
